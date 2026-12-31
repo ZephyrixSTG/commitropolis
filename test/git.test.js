@@ -24,7 +24,8 @@ before(() => {
   mkdirSync(join(root, 'src'));
   write('src/a.js', 30);
   write('src/b.js', 50);
-  write('odd "näme"\twith tab.txt', 4);
+  // Windows does not allow quotes or tabs in file names.
+  write(process.platform === 'win32' ? "odd 'näme'.txt" : 'odd "näme"\twith tab.txt', 4);
   writeFileSync(join(root, 'logo.bin'), Buffer.from([0, 1, 2, 0, 255]));
   commit('Lay foundations');
 

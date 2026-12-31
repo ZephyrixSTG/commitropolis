@@ -36,4 +36,5 @@ jobs:
         with:
           path: site
       - id: deploy
+        if: ${{ !github.event.repository.private }} # Pages needs a public repo on free plans
         uses: actions/deploy-pages@v4

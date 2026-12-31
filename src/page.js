@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 const viewer = (file) => readFile(new URL(`./viewer/${file}`, import.meta.url), 'utf8');
 const MODULES = [
-  'math.js', 'timeline.js', 'scene.js', 'renderer.js', 'camera.js', 'scrubber.js', 'people.js',
+  'math.js', 'timeline.js', 'scene.js', 'renderer.js', 'camera.js', 'scrubber.js', 'people.js', 'problems.js',
   'search.js', 'finder.js', 'recorder.js', 'main.js',
 ];
 

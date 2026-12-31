@@ -1,6 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
-import { creditMerges } from './credit.js';
+import { collectCloses, creditMerges } from './credit.js';
+import { closingRefs } from './issues.js';
 
 const HEADER = '\x01';
 const FIELD = '\x1f';
@@ -35,7 +36,7 @@ export function repoInfo(path) {
  */
 export async function readHistory(root, { exclude = [], skip = () => false } = {}) {
   const parser = new HistoryParser();
-  const [credits] = await Promise.all([
+  const [{ credits, closes }] = await Promise.all([
     readCredits(root),
     streamLog(root, [
       '--reverse', '--first-parent', '--diff-merges=first-parent', '-M', '--raw', '--numstat',
@@ -44,23 +45,23 @@ export async function readHistory(root, { exclude = [], skip = () => false } = {
       'HEAD', '--', '.', ...exclude.map((pattern) => `:(exclude,glob)${pattern}`),
     ], (token) => parser.push(token)),
   ]);
-  return parser.finish({ credits, skip });
+  return parser.finish({ credits, closes, skip });
 }
 
-/** Reads every commit on every merged branch, to see who touched what. */
+/** Reads every commit on every merged branch, to see who touched what and which issues they closed. */
 async function readCredits(root) {
   const log = [];
   await streamLog(root, [
     '--topo-order', '--name-only', '--no-renames', '--diff-merges=off',
-    `--format=tformat:${HEADER}%H${FIELD}%P${FIELD}%aN`, 'HEAD',
+    `--format=tformat:${HEADER}%H${FIELD}%P${FIELD}%aN${FIELD}%B`, 'HEAD',
   ], (token) => {
     const text = token.startsWith('\n') ? token.slice(1) : token;
     if (text.startsWith(HEADER)) {
-      const [id, parents, author] = text.slice(1).split(FIELD);
-      log.push({ id, parents: parents.split(' ').filter(Boolean), author, paths: [] });
+      const [id, parents, author, ...message] = text.slice(1).split(FIELD);
+      log.push({ id, parents: parents.split(' ').filter(Boolean), author, paths: [], closes: closingRefs(message.join(FIELD)) });
     } else if (text) log.at(-1).paths.push(text);
   });
-  return creditMerges(log);
+  return { credits: creditMerges(log), closes: collectCloses(log) };
 }
 
 /** Runs `git log -z` and hands over its NUL-separated tokens one at a time. */
@@ -115,11 +116,11 @@ export class HistoryParser {
   }
 
   /** Applies merge credits, and leaves out files that skip() matches. */
-  finish({ credits = new Map(), skip = () => false } = {}) {
+  finish({ credits = new Map(), closes = new Map(), skip = () => false } = {}) {
     this.#endCommit();
     const commits = this.commits.map(({ id, ...commit }) => {
       const lead = credits.get(id)?.lead ?? commit.author;
-      return { ...commit, author: lead, merger: lead === commit.author ? null : commit.author, changed: 0 };
+      return { ...commit, author: lead, merger: lead === commit.author ? null : commit.author, closes: closes.get(id) ?? [], changed: 0 };
     });
     const files = this.files.filter((file) => !skip(file.path));
     for (const file of files) {

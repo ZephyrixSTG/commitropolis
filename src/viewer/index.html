@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:">
-<title>{{TITLE}}</title>
+<title>{{TITLE}}, built commit by commit</title>
+<meta name="description" content="The history of {{TITLE}} as a 3D city. Each building is a file.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23c3d9de'/%3E%3Cpath d='M2 8h4v6H2z' fill='%2317334f'/%3E%3Cpath d='M6.5 3h4v11h-4z' fill='%23de364f'/%3E%3Cpath d='M11 6h3v8h-3z' fill='%23f6ad70'/%3E%3C/svg%3E">
 <style>{{STYLE}}</style>
 <script type="importmap">{{IMPORTS}}</script>
 </head>
@@ -29,10 +31,17 @@
     <legend>Color by</legend>
     <input type="radio" name="color" id="by-recent" checked><label for="by-recent">Recent changes</label>
     <input type="radio" name="color" id="by-people"><label for="by-people">People</label>
+    <input type="radio" name="color" id="by-issues"><label for="by-issues">Issues</label>
   </fieldset>
-  <div id="recent-key"><span>Quiet</span><i></i><span>Just changed</span></div>
+  <div id="recent-key" class="scale"><span>Quiet</span><i></i><span>Just changed</span></div>
   <ul id="people-key" hidden><li id="others"><i></i>Everyone else</li></ul>
+  <div id="issues-key" hidden>
+    <div class="scale"><span>None</span><i></i><span id="most-issues"></span></div>
+    <p>GitHub issues fixed here. Most so far:</p>
+    <ol id="worst"></ol>
+  </div>
   <p id="reading">Taller buildings have more lines.<br>Cranes mark the newest work.</p>
+  <p id="credit"><a href="https://github.com/ZephyrixSTG/commitropolis" target="_blank" rel="noreferrer">Make a city from your own repo</a></p>
 </section>
 
 <aside id="details" aria-label="Selected file" hidden>
@@ -45,6 +54,10 @@
   <div id="details-history">
     <p id="details-subject"></p>
     <p id="details-byline"></p>
+  </div>
+  <div id="details-issues" hidden>
+    <h3 id="issue-count"></h3>
+    <ul id="issue-list"></ul>
   </div>
 </aside>
 </div>
@@ -67,6 +80,8 @@
     <input id="range" type="range" min="0" step="1" value="0" aria-label="Commit">
   </div>
 </footer>
+
+<p id="hint"><span class="mouse">Drag to turn, scroll to zoom, click a building to see its story</span><span class="touch">Drag to turn, pinch to zoom, tap a building</span></p>
 
 <div id="tooltip" hidden><b id="tooltip-path"></b><span id="tooltip-size"></span></div>
 <p id="problem" role="alert" hidden></p>

@@ -4,7 +4,7 @@ import { planCity } from './layout.js';
 const isStanding = (file) => file.events.at(-1) !== GONE;
 
 /** Turns parsed history into the compact object the viewer reads. */
-export function buildCity(name, { commits, files }, { maxFiles = 5000 } = {}) {
+export function buildCity(name, { commits, files }, { maxFiles = 5000, issues } = {}) {
   // Over the limit, prefer files that still exist, then the largest.
   const kept = [...files]
     .sort((a, b) => isStanding(b) - isStanding(a) || b.peak - a.peak)
@@ -33,5 +33,9 @@ export function buildCity(name, { commits, files }, { maxFiles = 5000 } = {}) {
       ...(file.binary && { binary: true }),
     })),
     districts: plan.districts,
+    ...(issues && {
+      github: issues.slug,
+      issues: issues.list.map(({ number, title, opened, bug, fixedBy }) => [number, title, opened, bug ? 1 : 0, fixedBy]),
+    }),
   };
 }

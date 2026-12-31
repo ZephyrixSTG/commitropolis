@@ -9,5 +9,9 @@
   "engines": { "node": ">=20" },
   "scripts": { "test": "node --test" },
   "keywords": ["git", "visualization", "webgl", "history", "city", "cli"],
+  "author": "ZephyrixSTG",
+  "homepage": "https://github.com/ZephyrixSTG/commitropolis#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/ZephyrixSTG/commitropolis.git" },
+  "bugs": "https://github.com/ZephyrixSTG/commitropolis/issues",
   "license": "MIT"
 }

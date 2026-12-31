@@ -32,7 +32,7 @@ export class Scene {
     this.craneSites = new Set();
     this.cranesMovedAt = -Infinity;
     this.selected = -1;
-    this.palette = null; // set to colour by author instead of by recency
+    this.palette = null; // a function of (file index, state), to colour by something other than recency
     this.commit = -1;
     const boxes = 1 + city.districts.length + count * (1 + CRANE_BOXES);
     this.data = new Float32Array(boxes * FLOATS_PER_BOX);
@@ -106,7 +106,7 @@ export class Scene {
   #color(i) {
     if (i === this.selected) return INK;
     if (!this.palette) return paint(this.heats[i]);
-    return this.palette(this.city.files[i].by[this.states[i].changes - 1]);
+    return this.palette(i, this.states[i]);
   }
 
   #crane(i, x, z, w, d, height) {

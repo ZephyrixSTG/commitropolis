@@ -29,7 +29,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: mkdir site && node bin/commitropolis.js homebrew -o site/index.html
+      - run: mkdir site && node bin/commitropolis.js homebrew --name Homebrew --issues -o site/index.html
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

@@ -1,6 +1,8 @@
 import { Camera, project } from '#viewer/camera.js';
 import { Finder } from '#viewer/finder.js';
+import { clamp } from '#viewer/math.js';
 import { peoplePalette, topPeople } from '#viewer/people.js';
+import { countAt, problemColor, problemsByFile } from '#viewer/problems.js';
 import { Recorder, canRecord } from '#viewer/recorder.js';
 import { Renderer } from '#viewer/renderer.js';
 import { Scene } from '#viewer/scene.js';
@@ -94,6 +96,7 @@ function showCommit(commit) {
   $('byline').textContent = `${city.authors[author]}${mergedBy}, ${hash}`;
   range.value = commit;
   range.setAttribute('aria-valuetext', `${dateOf(commit)}: ${subject}`);
+  listWorst();
   describeSelection();
 }
 
@@ -162,21 +165,62 @@ function createLabels() {
 function placeLabels(matrix) {
   const { clientWidth, clientHeight } = canvas;
   const taken = [];
-  for (const { element, rect: [x, z], files } of labels) {
+  for (const { element, rect, files } of labels) {
     const tallest = files.reduce((most, i) => Math.max(most, scene.heights[i]), 0);
-    const point = tallest > 0.1 && project(matrix, [x, tallest + 2, z], clientWidth, clientHeight);
+    const point = tallest > 0.1 && project(matrix, [rect[0], tallest + 2, rect[1]], clientWidth, clientHeight);
     let visible = false;
     if (point) {
       const half = element.textContent.length * 4 + 8;
-      const box = [point[0] - half, point[1] - 11, point[0] + half, point[1] + 11];
+      const onScreen = point[0] >= 0 && point[0] <= clientWidth;
+      const x = onScreen ? clamp(point[0], half, clientWidth - half) : point[0]; // keeps names whole at the edges
+      const box = [x - half, point[1] - 11, x + half, point[1] + 11];
       visible = !taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
       if (visible) {
         taken.push(box);
-        element.style.transform = `translate(${point[0]}px, ${point[1]}px) translate(-50%, -50%)`;
+        element.style.transform = `translate(${x}px, ${point[1]}px) translate(-50%, -50%)`;
       }
     }
     element.style.visibility = visible ? 'visible' : 'hidden';
   }
+}
+
+/** Where the most issues have been fixed, as of the commit on screen. */
+function listWorst() {
+  if ($('issues-key').hidden) return;
+  const worst = problems
+    .map((issues, index) => ({ index, count: scene.states[index].standing ? countAt(issues, shown) : 0 }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+  worstButtons.forEach((button, rank) => {
+    const entry = worst[rank];
+    button.parentElement.hidden = !entry;
+    if (!entry) return;
+    const { path } = city.files[entry.index];
+    button.dataset.index = entry.index;
+    button.title = path;
+    button.firstChild.textContent = path.slice(path.lastIndexOf('/') + 1);
+    button.lastChild.textContent = entry.count;
+  });
+}
+
+function describeIssues(index) {
+  const count = countAt(problems[index], shown);
+  $('details-issues').hidden = count === 0;
+  $('issue-count').textContent = `${plural(count, 'issue')} fixed here`;
+  $('issue-list').replaceChildren(...problems[index].slice(0, count).reverse().map((issue) => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = `https://github.com/${city.github}/issues/${issue.number}`;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.textContent = issue.title;
+    const note = document.createElement('span');
+    const days = Math.floor((city.commits[issue.commit][1] - issue.opened) / 86400);
+    note.textContent = `${issue.bug ? 'Bug ' : ''}#${issue.number}, fixed ${days ? `after ${plural(days, 'day')}` : 'the same day'}`;
+    item.append(link, note);
+    return item;
+  }));
 }
 
 const sizeOf = (index) => (city.files[index].binary ? 'Binary file' : plural(scene.states[index].lines, 'line'));
@@ -193,6 +237,7 @@ function describeSelection() {
   if (index < 0) return;
   const { path } = city.files[index];
   const state = scene.states[index];
+  describeIssues(index);
   const slash = path.lastIndexOf('/') + 1;
   $('details-name').textContent = path.slice(slash);
   $('details-folder').textContent = path.slice(0, slash);
@@ -288,16 +333,38 @@ $('video').addEventListener('click', () => {
   setPlaying(false);
 });
 
-// Colouring by author, with a button per person to pick them out.
+// Other ways to colour the city: by author, or by issues fixed.
 const people = topPeople(city);
 let focus = null;
+const problems = problemsByFile(city);
+const mostProblems = problems.reduce((most, issues) => Math.max(most, issues.length), 0);
+const worstButtons = Array.from({ length: 5 }, () => {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.append(document.createElement('span'), document.createElement('b'));
+  button.addEventListener('click', () => visit(Number(button.dataset.index)));
+  item.append(button);
+  $('worst').append(item);
+  return button;
+});
+$('most-issues').textContent = mostProblems;
+if (!mostProblems) for (const element of [$('by-issues'), $('by-issues').nextElementSibling]) element.remove();
 
 function recolor() {
   const byPeople = $('by-people').checked;
-  $('recent-key').hidden = byPeople;
+  const byIssues = $('by-issues')?.checked ?? false;
+  $('recent-key').hidden = byPeople || byIssues;
+  $('issues-key').hidden = !byIssues;
   $('people-key').hidden = !byPeople;
-  $('reading').hidden = byPeople; // makes room for the names
-  scene.palette = byPeople ? peoplePalette(people, focus) : null;
+  $('reading').hidden = byPeople || byIssues; // makes room for the names
+  scene.palette = null;
+  if (byPeople) {
+    const colorOf = peoplePalette(people, focus);
+    scene.palette = (index, { changes }) => colorOf(city.files[index].by[changes - 1]);
+  } else if (byIssues) {
+    scene.palette = (index) => problemColor(countAt(problems[index], shown), mostProblems);
+    if (shown >= 0) listWorst();
+  }
   wake();
 }
 
@@ -319,16 +386,18 @@ $('people-key').prepend(...people.map(({ author, name, color }) => {
   return item;
 }));
 $('others').hidden = city.authors.length <= people.length;
-for (const choice of ['by-recent', 'by-people']) $(choice).addEventListener('change', recolor);
+for (const choice of ['by-recent', 'by-people', 'by-issues']) $(choice)?.addEventListener('change', recolor);
 recolor();
+
+function visit(index) {
+  select(index);
+  const [x, z] = city.files[index].lot;
+  camera.flyTo(x, z, scene.heights[index]);
+}
 
 new Finder($('search'), $('matches'), city.files, {
   isStanding: (index) => scene.states[index].standing,
-  onPick(index) {
-    select(index);
-    const [x, z] = city.files[index].lot;
-    camera.flyTo(x, z, scene.heights[index]);
-  },
+  onPick: visit,
 });
 
 range.max = last;
@@ -348,6 +417,15 @@ addEventListener('keydown', (event) => {
   } else if (event.target !== range && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
     goTo(Math.floor(position) + (event.key === 'ArrowLeft' ? -1 : 1));
   }
+});
+// The hint has done its job once someone touches anything.
+for (const type of ['pointerdown', 'wheel', 'keydown']) {
+  addEventListener(type, () => { $('hint').hidden = true; }, { once: true, passive: true });
+}
+
+canvas.addEventListener('webglcontextlost', () => {
+  $('problem').textContent = 'The graphics stopped working. Reload the page to bring the city back.';
+  $('problem').hidden = false;
 });
 new ResizeObserver(wake).observe(canvas);
 

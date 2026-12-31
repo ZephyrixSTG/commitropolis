@@ -1,4 +1,41 @@
 /**
+ * Walks the main line, oldest first, and yields each commit with the branch
+ * commits it brought in. Expects log newest first: { id, parents, ... }.
+ */
+function* walkMainline(log) {
+  const commits = new Map(log.map((commit, age) => [commit.id, { ...commit, age }]));
+  const mainline = [];
+  for (let at = log[0] && commits.get(log[0].id); at; at = commits.get(at.parents[0])) mainline.push(at);
+
+  const seen = new Set();
+  // Oldest first, so by the time a merge is reached, everything already on
+  // the main line has been seen and only the branch's own work is left.
+  for (const commit of mainline.reverse()) {
+    seen.add(commit.id);
+    const branch = [];
+    const queue = commit.parents.slice(1);
+    while (queue.length) {
+      const next = commits.get(queue.pop()); // missing in shallow clones
+      if (!next || seen.has(next.id)) continue;
+      seen.add(next.id);
+      branch.push(next);
+      queue.push(...next.parents);
+    }
+    yield { commit, branch };
+  }
+}
+
+/** Maps each main line commit to the issues that it, or its branch, says it closes. */
+export function collectCloses(log) {
+  const closes = new Map();
+  for (const { commit, branch } of walkMainline(log)) {
+    const refs = [commit, ...branch].flatMap((each) => each.closes);
+    if (refs.length) closes.set(commit.id, [...new Set(refs)]);
+  }
+  return closes;
+}
+
+/**
  * Finds who did the work inside each merge. Git credits a merge to whoever
  * pressed the button, so this walks the merged branch to find the authors.
  *
@@ -7,26 +44,8 @@
  * commits on the branch, and the last person there to touch each path.
  */
 export function creditMerges(log) {
-  const commits = new Map(log.map((commit, age) => [commit.id, { ...commit, age }]));
-  const mainline = [];
-  for (let at = log[0] && commits.get(log[0].id); at; at = commits.get(at.parents[0])) mainline.push(at);
-
   const credits = new Map();
-  const seen = new Set();
-  // Oldest first, so by the time a merge is reached, everything already on
-  // the main line has been seen and only the branch's own work is left.
-  for (const merge of mainline.reverse()) {
-    seen.add(merge.id);
-    if (merge.parents.length < 2) continue;
-    const branch = [];
-    const queue = merge.parents.slice(1);
-    while (queue.length) {
-      const commit = commits.get(queue.pop()); // missing in shallow clones
-      if (!commit || seen.has(commit.id)) continue;
-      seen.add(commit.id);
-      branch.push(commit);
-      queue.push(...commit.parents);
-    }
+  for (const { commit: merge, branch } of walkMainline(log)) {
     const work = branch.filter((commit) => commit.parents.length < 2).sort((a, b) => a.age - b.age);
     if (work.length === 0) continue;
 

@@ -1,0 +1,13 @@
+{
+  "name": "commitropolis",
+  "version": "0.1.0",
+  "description": "Turn any git repo into a 3D city you can watch being built, commit by commit.",
+  "type": "module",
+  "bin": { "commitropolis": "bin/commitropolis.js" },
+  "files": ["bin", "src"],
+  "imports": { "#viewer/*": "./src/viewer/*" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["git", "visualization", "webgl", "history", "city", "cli"],
+  "license": "MIT"
+}

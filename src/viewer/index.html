@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:">
+<title>{{TITLE}}</title>
+<style>{{STYLE}}</style>
+<script type="importmap">{{IMPORTS}}</script>
+</head>
+<body>
+<canvas id="city" aria-label="3D city. Each building is a file."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <h1 id="name"></h1>
+  <p id="date"></p>
+  <p id="size"></p>
+  <div id="finder">
+    <input id="search" type="text" placeholder="Find a file" aria-label="Find a file" autocomplete="off" spellcheck="false"
+      role="combobox" aria-autocomplete="list" aria-controls="matches" aria-expanded="false">
+    <ul id="matches" role="listbox" aria-label="Matching files" hidden></ul>
+  </div>
+</header>
+
+<div id="side">
+<section id="key" aria-label="Key">
+  <fieldset>
+    <legend>Color by</legend>
+    <input type="radio" name="color" id="by-recent" checked><label for="by-recent">Recent changes</label>
+    <input type="radio" name="color" id="by-people"><label for="by-people">People</label>
+  </fieldset>
+  <div id="recent-key"><span>Quiet</span><i></i><span>Just changed</span></div>
+  <ul id="people-key" hidden><li id="others"><i></i>Everyone else</li></ul>
+  <p id="reading">Taller buildings have more lines.<br>Cranes mark the newest work.</p>
+</section>
+
+<aside id="details" aria-label="Selected file" hidden>
+  <button id="close" aria-label="Close">
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+  <h2 id="details-name"></h2>
+  <p id="details-folder"></p>
+  <p id="details-size"></p>
+  <div id="details-history">
+    <p id="details-subject"></p>
+    <p id="details-byline"></p>
+  </div>
+</aside>
+</div>
+
+<footer>
+  <div id="now">
+    <button id="play" aria-label="Play">
+      <svg class="play-icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>
+      <svg class="pause-icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg>
+    </button>
+    <div id="commit">
+      <p id="subject"></p>
+      <p id="byline"></p>
+    </div>
+    <button id="save" class="save">Save picture</button>
+    <button id="video" class="save">Save video</button>
+  </div>
+  <div id="track">
+    <canvas id="activity" aria-hidden="true"></canvas>
+    <input id="range" type="range" min="0" step="1" value="0" aria-label="Commit">
+  </div>
+</footer>
+
+<div id="tooltip" hidden><b id="tooltip-path"></b><span id="tooltip-size"></span></div>
+<p id="problem" role="alert" hidden></p>
+
+<script type="application/json" id="city-data">{{CITY}}</script>
+<script type="module">import '#viewer/main.js';</script>
+</body>
+</html>
